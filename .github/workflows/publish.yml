@@ -1,0 +1,115 @@
+name: Publish
+
+# 推送 v 开头的 tag 触发：先跑类型检查与测试，再构建并发布到 npm
+# 例：git tag v0.0.5 && git push origin v0.0.5
+# 需要在仓库 Secrets 中配置 NPM_TOKEN（npm Automation token）
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  # npm 是共享写入目标，发布必须串行，不取消进行中的任务
+  group: npm-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  TAG_NAME: ${{ github.ref_name }}
+
+jobs:
+  publish:
+    name: Test & Publish to npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # npm provenance 需要 OIDC token
+      id-token: write
+    env:
+      # 预发布：tag 含 "-"（如 v0.0.5-beta.1）发到 next，其余发到 latest
+      DIST_TAG: ${{ contains(github.ref_name, '-') && 'next' || 'latest' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # 用事件 SHA，保证检出提交、gitHead 与校验对象是同一个 commit
+          fetch-depth: 0
+
+      - name: Ensure tag is on master
+        run: |
+          git fetch --no-tags origin master
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/master; then
+            echo "::error::Tag ${TAG_NAME} 不在 master 上，请先合并到 master 再打 tag。"
+            exit 1
+          fi
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify tag matches package version
+        run: |
+          tag_version="${TAG_NAME#v}"
+          pkg_version="$(node -p "require('./package.json').version")"
+          if [ "$tag_version" != "$pkg_version" ]; then
+            echo "::error::tag ${TAG_NAME} 与 package.json 版本 ${pkg_version} 不一致"
+            exit 1
+          fi
+
+      - name: Verify npm token
+        run: npm whoami
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Run tests
+        run: pnpm exec vitest run
+
+      - name: Build
+        run: pnpm build:all
+
+      - name: Verify build output
+        run: |
+          set -euo pipefail
+          for file in dist/index.es.min.js dist/index.umd.min.cjs dist/react.es.min.js dist/preact.es.min.js; do
+            if [ ! -f "$file" ]; then
+              echo "::error::缺少构建产物 $file"
+              exit 1
+            fi
+          done
+
+      - name: Skip if version already published
+        id: published
+        run: |
+          set -euo pipefail
+          name="$(node -p "require('./package.json').name")"
+          version="$(node -p "require('./package.json').version")"
+          if npm view "${name}@${version}" version >/dev/null 2>&1; then
+            echo "::notice::${name}@${version} 已发布，跳过"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Publish to npm
+        if: steps.published.outputs.skip != 'true'
+        # 产物已在上一步构建并校验，用 --ignore-scripts 避免 prepublishOnly 再构建一遍
+        run: npm publish --access public --tag "$DIST_TAG" --provenance --ignore-scripts
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
