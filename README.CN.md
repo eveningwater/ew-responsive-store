@@ -11,7 +11,7 @@
 
 文档涵盖安装、各框架快速上手、完整 API 参考、更新日志与在线示例。
 
-## ✨ 核心特性（v0.0.4+）
+## ✨ 核心特性（v0.0.6）
 
 - **多框架支持**：新增对 React、Vue、Preact、Solid、Svelte、Angular 和原生 JavaScript 的支持
 - **框架专用入口**：每个框架都有独立的优化入口点（如 `ew-responsive-store/react`、`ew-responsive-store/vue`）
@@ -24,12 +24,7 @@
 - **自定义序列化**：`serializer` / `deserializer` 支持 `Date`、`Map`、`Set` 等类型
 - **React 18+**：React 适配器改用 `useSyncExternalStore`，天然支持并发渲染与 SSR
 - **零运行时依赖**：构建时已内联所需的工具函数，使用方无需额外安装
-
-## ✨ 历史特性 (v0.0.1-beta.8)
-
-- **React 支持**：新增 `useStorage` 钩子，专为 React 应用设计
-- **跨标签页同步**：自动在不同浏览器标签页间同步数据
-- **TypeScript 支持**：为 Vue 和 React 提供完整的类型定义
+- **入口命名统一**：各框架入口同时导出 `useStorage` 与 `useXxxStorage`，旧写法继续可用
 
 ## 安装
 
@@ -100,10 +95,8 @@ import { useStorage } from 'ew-responsive-store/svelte';
 // Angular
 import { useStorage } from 'ew-responsive-store/angular';
 
-// 原生 JavaScript
-import { useStorage } from 'ew-responsive-store/vanilla';
-// 或者
-import { useStorage } from 'ew-responsive-store/vue';
+// 原生 JavaScript（根入口）
+import { useStorage } from 'ew-responsive-store';
 ```
 
 ### 1. Vue.js 使用
@@ -313,7 +306,7 @@ console.log(testJSONData);  // { name: "eveningwater" }
 const theme = parseStr('dark', ParseStrType.AUTO); // 'dark'
 ```
 
-### 2. React 使用 (v0.0.4)
+### 4. React 使用 (v0.0.4)
 
 对于 React 应用，从 React 入口点导入 `useStorage`。v0.0.4 起内部基于 `useSyncExternalStore` 实现，同标签页多组件、跨标签页与 SSR 都能自动同步。
 
@@ -448,6 +441,86 @@ function MultiTabCounter() {
 export default MultiTabCounter;
 ```
 
-### 3. 更多配置与使用 (useStorage)
+### 5. 其他框架支持
+
+各框架子路径的 `useStorage` 行为一致，只有返回值形态不同：
+
+| 框架 | 返回值 |
+|---|---|
+| React / Preact | `[value, setValue, { key, remove, clear, manager }]` |
+| Solid | `[accessor, setValue, { key, remove, clear, manager }]`，首项是访问器，需要调用 `accessor()` |
+| Svelte | store（支持 `$store` 自动订阅），另带 `remove` / `clear` / `destroy` |
+| Angular | `{ value, setValue, updateValue, reset, remove, clear }` |
+| 原生 JavaScript | `{ value, setValue, updateValue, reset, remove, clear, subscribe, destroy }` |
+
+#### Preact
+
+```tsx
+import { useStorage } from 'ew-responsive-store/preact';
+
+function Counter() {
+  const [count, setCount] = useStorage('count', 0);
+  return <button onClick={() => setCount(count + 1)}>{count}</button>;
+}
+```
+
+#### Solid
+
+```tsx
+import { useStorage } from 'ew-responsive-store/solid';
+
+function Counter() {
+  const [count, setCount] = useStorage('count', 0);
+  return <button onClick={() => setCount(count() + 1)}>{count()}</button>;
+}
+```
+
+#### Svelte
+
+```svelte
+<script>
+  import { useStorage } from 'ew-responsive-store/svelte';
+
+  const counter = useStorage('count', 0);
+  const increment = () => counter.set($counter + 1);
+</script>
+
+<button on:click={increment}>{$counter}</button>
+```
+
+#### Angular
+
+```ts
+import { Component } from '@angular/core';
+import { useStorage } from 'ew-responsive-store/angular';
+
+@Component({
+  selector: 'app-counter',
+  template: `<button (click)="increment()">{{ storage.value() }}</button>`,
+})
+export class CounterComponent {
+  storage = useStorage('count', 0);
+
+  increment() {
+    this.storage.setValue(this.storage.value() + 1);
+  }
+}
+```
+
+#### 原生 JavaScript
+
+```js
+import { useStorage } from 'ew-responsive-store';
+
+const counter = useStorage('count', 0);
+
+counter.subscribe((value) => console.log(value));
+counter.setValue(1);
+counter.updateValue((prev) => prev + 1);
+counter.remove();  // 删除当前 key，值回落初始值
+counter.destroy(); // 取消订阅并释放管理器
+```
+
+### 6. 更多配置与使用 (useStorage)
 
 由于 `ew-responsive-store` 底层是基于 Vue 的响应式系统来实现数据监听的，因此你可以通过提供的配置对象来定制更复杂的数据监听逻辑。具体可以参考 [Vue 响应式 API 文档](https://cn.vuejs.org/api/reactivity-core.html#watch) 来了解更多参数和用法。

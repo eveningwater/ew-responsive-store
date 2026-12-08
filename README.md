@@ -11,7 +11,7 @@ If your project requires using web storage (either `localStorage` or `sessionSto
 
 The docs cover installation, quick starts for every framework, the full API reference, the changelog, and live examples.
 
-## ✨ Highlights (v0.0.4+)
+## ✨ Highlights (v0.0.6)
 
 - **Multi-Framework Support**: Added support for React, Vue, Preact, Solid, Svelte, Angular, and Vanilla JS
 - **Framework-Specific Entry Points**: Each framework has its own optimized entry point (e.g., `ew-responsive-store/react`, `ew-responsive-store/vue`)
@@ -24,12 +24,7 @@ The docs cover installation, quick starts for every framework, the full API refe
 - **Custom Serialization**: `serializer` / `deserializer` for `Date`, `Map`, `Set`, etc.
 - **React 18+**: React adapter now uses `useSyncExternalStore`
 - **Zero Runtime Dependencies**: Required utilities are inlined at build time
-
-## ✨ Previous Features (v0.0.1-beta.8)
-
-- **React Support**: Added `useReactStorage` hook for React applications
-- **Cross-tab Synchronization**: Automatic data sync across browser tabs
-- **TypeScript Support**: Full type definitions for both Vue and React
+- **Consistent Entry Names**: every framework entry exports both `useStorage` and `useXxxStorage`, so the old names keep working
 
 ## Installation
 
@@ -100,9 +95,7 @@ import { useStorage } from 'ew-responsive-store/svelte';
 // Angular
 import { useStorage } from 'ew-responsive-store/angular';
 
-// Vanilla JS
-import { useStorage } from 'ew-responsive-store/vanilla';
-// or
+// Vanilla JS (root entry)
 import { useStorage } from 'ew-responsive-store';
 ```
 
@@ -486,7 +479,7 @@ export class CounterComponent {
 #### Vanilla JavaScript Usage
 
 ```js
-import { useStorage } from 'ew-responsive-store/vanilla';
+import { useStorage } from 'ew-responsive-store';
 
 const storage = useStorage('count', 0);
 
