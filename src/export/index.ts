@@ -1,32 +1,6 @@
-export {
-  StorageManager,
-  getStorageManager,
-  retainStorageManager,
-  releaseStorageManager,
-  getRegisteredManagers,
-  clearManagedStorage,
-  clearStorageManagerRegistry,
-} from '../core/storage';
-export { StoreType, ParseStrType } from '../core/types';
-export type {
-  ParseMode,
-  StorageErrorContext,
-  StorageErrorOperation,
-  StorageUpdater,
-  StorageActions,
-  BaseStoreOptions,
-  VueStoreOptions,
-  ReactStoreOptions,
-  PreactStoreOptions,
-  SolidStoreOptions,
-  SvelteStoreOptions,
-  AngularStoreOptions,
-  VanillaStoreOptions,
-  StorageReturn,
-  AngularStorageReturn,
-  IStorageManager,
-} from '../core/types';
+// 根入口：原生 JavaScript 适配器
+// 核心导出与各框架入口共用 shared，避免重复维护
 
-export { parseStr, isValidJSON, isStorageEnabled } from '../core/utils';
-
-export { useStorage, GlobalStorageManager, globalStorage } from '../adapters/vanilla';
+export * from './shared';
+export type { VanillaStoreOptions } from '../core/types';
+export { useStorage } from '../adapters/vanilla';

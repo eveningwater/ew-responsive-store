@@ -52,7 +52,7 @@ yarn add ew-responsive-store
 npm install react
 
 # Vue
-npm install @vue/reactivity @vue/shared
+npm install @vue/reactivity
 
 # Preact
 npm install preact

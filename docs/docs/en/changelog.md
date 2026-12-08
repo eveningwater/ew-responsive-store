@@ -4,10 +4,12 @@ All notable changes to this project are documented on this page. This project ad
 
 ## [0.0.5] - 2026-11-16
 
-A patch release focused on subpath exports and lifecycle cleanup.
+A patch release focused on subpath exports, bundle structure, and lifecycle cleanup.
 
 ### Fixed
 
+- **Preact bundles inlined `preact/hooks`**: `preact.es.min.js` and `preact.umd.min.cjs` only marked `preact` as external, so the whole of `preact/hooks` was bundled in and fought the standard hooks for the same `__H` slot. When a component called `useState` and then `useStorage`, a re-render made the standard `useState` return a `StorageManager`, throwing a `TypeError` on destructuring. `preact/hooks` is now externalized.
+- **Every subpath entry bundled its own core**: the six adapter bundles each inlined the manager registry, so the root entry and `/react`, `/solid`, etc. held two separate registries. Writes for the same key were invisible across entries and each installed its own `storage` listener. Subpath entries now reference the package root, so the registry is global.
 - **Missing `useStorage` in subpath entries**: the React, Vue, Preact, Solid, Svelte, and Angular entries only exported `useXxxStorage`, so the documented `import { useStorage } from 'ew-responsive-store/react'` returned `undefined`. Both names are now available, and the old aliases still work.
 - **`getSnapshot` wrote to storage during render**: version migration used to write back inside `getSnapshot`, violating the purity requirement of `useSyncExternalStore`. Migration results are now persisted on non-render paths such as subscribe, external changes, and `setValue`.
 - **`console.error` was still emitted when `onError` was configured**: now only the callback runs.
@@ -17,6 +19,11 @@ A patch release focused on subpath exports and lifecycle cleanup.
 
 - **Manager recycling**: `retainStorageManager` / `releaseStorageManager`. The registry decides whether to recycle based on the reference count and subscriber count, and defers removal to a microtask so React StrictMode's mount → unmount → remount does not drop an instance that is still in use.
 - **Automatic release in adapters**: all 7 framework adapters release the manager on unmount. In Angular, even when `StorageService` is `providedIn: 'root'`, the caller component's `DestroyRef` is used; in Svelte, a recycled instance is re-acquired automatically on the next subscription.
+
+### Build & Packaging
+
+- Adapter bundles shrank from 14–18 KB to 1.4–2.0 KB uncompressed; the core logic now lives only in the root entry.
+- Added build-config tests and a real Preact rendering regression test covering mixed standard/adapter hooks across re-renders and registry sharing between the root and subpath entries.
 
 ### Docs
 

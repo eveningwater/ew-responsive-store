@@ -1,8 +1,8 @@
-import { isBrowser, isFunction, isNull, isUndefined } from '@ew-color-picker/utils';
 import {
   BaseStoreOptions,
   IStorageManager,
   ParseMode,
+  StorageActions,
   StorageErrorContext,
   StorageErrorOperation,
   StorageUpdater,
@@ -15,7 +15,12 @@ import {
   defaultEquals,
   defaultSerialize,
   getStorageArea,
+  isBrowser,
+  isFunction,
+  isNull,
   isStorageEnabled,
+  isUndefined,
+  logError,
 } from './utils';
 
 const UNINITIALIZED = Symbol('ew-responsive-store:uninitialized');
@@ -403,11 +408,23 @@ export class StorageManager<T> implements IStorageManager<T> {
       }
       return;
     }
-    if (isBrowser && typeof console !== 'undefined') {
-      console.error(`[rds error](${operation}):`, error);
-    }
+    logError(`(${operation})`, error);
   }
 }
+
+/**
+ * 构造各框架共用的 actions 对象。
+ * React / Preact / Solid 都需要同一组 `{ key, remove, clear, manager }`。
+ */
+export const createStorageActions = <T>(
+  key: string,
+  manager: IStorageManager<T>,
+): StorageActions<T> => ({
+  key,
+  remove: () => manager.remove(),
+  clear: () => manager.clear(),
+  manager,
+});
 
 interface StorageManagerEntry {
   manager: StorageManager<any>;

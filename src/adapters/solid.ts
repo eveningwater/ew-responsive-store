@@ -1,21 +1,21 @@
 import { createSignal, onCleanup } from 'solid-js';
-import { getStorageManager, releaseStorageManager, retainStorageManager } from '../core/storage';
+import { createStorageActions, getStorageManager, releaseStorageManager, retainStorageManager } from '../core/storage';
 import {
+  SolidStorageReturn,
   SolidStoreOptions,
-  StorageActions,
-  StorageReturn,
   StorageUpdater,
 } from '../core/types';
 
 /**
- * Solid 版 useStorage，返回 `[signal, setValue, actions]`。
+ * Solid 版 useStorage，返回 `[accessor, setValue, actions]`。
+ * 首项是信号访问器，读取时才建立依赖。
  * 同 key 的所有组件共享同一个管理器实例。
  */
 export function useStorage<T>(
   key: string,
   initialValue: T | (() => T),
   options: SolidStoreOptions<T> = {},
-): StorageReturn<T> {
+): SolidStorageReturn<T> {
   const manager = getStorageManager<T>(key, initialValue, options);
 
   const [value, setSignal] = createSignal<T>(manager.getSnapshot(), {
@@ -34,12 +34,7 @@ export function useStorage<T>(
 
   const setValue = (next: StorageUpdater<T>) => manager.setValue(next);
 
-  const actions: StorageActions<T> = {
-    key,
-    remove: () => manager.remove(),
-    clear: () => manager.clear(),
-    manager,
-  };
+  const actions = createStorageActions(key, manager);
 
-  return [value, setValue, actions] as unknown as StorageReturn<T>;
+  return [value, setValue, actions];
 }

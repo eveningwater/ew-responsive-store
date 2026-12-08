@@ -1,6 +1,6 @@
 import { getCurrentScope, onScopeDispose, ref, watch, type Ref } from '@vue/reactivity';
 import { getStorageManager, releaseStorageManager, retainStorageManager } from '../core/storage';
-import { StoreType, VueStoreOptions } from '../core/types';
+import { VueStoreOptions } from '../core/types';
 
 /**
  * Vue 版 useStorage。
@@ -15,32 +15,10 @@ export function useStorage<T>(
   initialValue: T | (() => T),
   options: VueStoreOptions<T> = {},
 ): Ref<T> {
-  const {
-    storage = StoreType.LOCAL,
-    immediate = false,
-    deep = true,
-    parse,
-    serializer,
-    deserializer,
-    version,
-    migrate,
-    equals,
-    memoryFallback,
-    onError,
-    ...watchOptions
-  } = options;
+  const { immediate = false, deep = true } = options;
 
-  const manager = getStorageManager<T>(key, initialValue, {
-    storage,
-    parse,
-    serializer,
-    deserializer,
-    version,
-    migrate,
-    equals,
-    memoryFallback,
-    onError,
-  });
+  // 通用存储选项整体透传，不再逐项罗列：新增选项在 Vue 下会自动生效
+  const manager = getStorageManager<T>(key, initialValue, options);
 
   const value = ref<T>(manager.getSnapshot()) as Ref<T>;
 
@@ -48,11 +26,13 @@ export function useStorage<T>(
     manager.setValue(value.value);
   }
 
-  const stopWatch = watch(
-    value,
-    (next) => manager.setValue(next as T),
-    { deep, ...watchOptions },
-  );
+  // 其余字段（含用户自定义的 watch 选项）一并透传，未知键会被 Vue 忽略；
+  // 显式覆盖 deep / immediate，避免存储选项中的同名字段干扰监听行为
+  const stopWatch = watch(value, (next) => manager.setValue(next as T), {
+    ...options,
+    deep,
+    immediate: false,
+  });
 
   const unsubscribe = manager.subscribe((next) => {
     if (Object.is(value.value, next)) return;

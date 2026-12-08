@@ -4,10 +4,12 @@
 
 ## [0.0.5] - 2026-11-16
 
-以修复子入口导出和生命周期回收为主的补丁版本。
+以修复子入口导出、产物结构和生命周期回收为主的补丁版本。
 
 ### 修复
 
+- **Preact 产物内联了 `preact/hooks`**：`preact.es.min.js` 与 `preact.umd.min.cjs` 此前只把 `preact` 设为外部依赖，`preact/hooks` 被整份打进产物，与标准 hooks 抢占同一个 `__H` 槽位。组件先调 `useState` 再调 `useStorage` 时，重渲染后标准 `useState` 会返回 `StorageManager`，解构即抛 `TypeError`。现已把 `preact/hooks` 外部化。
+- **各子入口各打包一份核心逻辑**：此前 6 个适配器产物分别内联了管理器注册表，主入口与 `/react`、`/solid` 等内部是两套注册表，同一个 key 写入互不可见，还会重复挂载 `storage` 监听。现在子入口统一引用包主入口，注册表全局唯一。
 - **子入口缺少 `useStorage`**：React、Vue、Preact、Solid、Svelte、Angular 六个入口此前只导出 `useXxxStorage`，按文档 `import { useStorage } from 'ew-responsive-store/react'` 会拿到 `undefined`。现在两个名字同时可用，旧别名不受影响。
 - **`getSnapshot` 在渲染阶段写存储**：版本迁移此前在 `getSnapshot` 内直接回写，违反 `useSyncExternalStore` 的纯函数要求。现在迁移结果延迟到订阅、外部变更、`setValue` 等非渲染路径落盘。
 - **配置 `onError` 后仍输出 `console.error`**：现在只调用回调，不再重复打印。
@@ -17,6 +19,11 @@
 
 - **管理器回收**：新增 `retainStorageManager` / `releaseStorageManager`。注册表按引用计数与订阅者数量判断是否回收，回收延迟到微任务执行，避免 React StrictMode 的「挂载 → 卸载 → 再挂载」误删仍在使用的实例。
 - **适配器自动释放**：7 个框架适配器都会在卸载时释放管理器。Angular 即使 `StorageService` 是 `providedIn: 'root'`，也会使用调用方组件的 `DestroyRef`；Svelte 在实例被回收后重新订阅会自动重新获取。
+
+### 工程与打包
+
+- 适配器产物体积从 14–18 KB 降到 1.4–2.0 KB（未压缩），核心逻辑只保留在主入口。
+- 新增构建配置测试与 Preact 真实渲染回归测试，覆盖「标准 hooks 与适配器 hooks 混用并重渲染」和「主入口与子入口共享注册表」。
 
 ### 文档
 

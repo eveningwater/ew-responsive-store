@@ -83,13 +83,11 @@
   },
   "devDependencies": {
     "@angular/core": "^17.0.0",
-    "@ew-color-picker/utils": "2.0.5",
     "@testing-library/react": "^16.3.0",
     "@testing-library/user-event": "^14.6.1",
     "@types/react": "^18.0.0",
     "@vitejs/plugin-react": "^5.0.2",
     "@vue/reactivity": "^3.5.13",
-    "@vue/shared": "^3.5.13",
     "jsdom": "^26.1.0",
     "preact": "^10.0.0",
     "react": "19.1.1",
@@ -103,7 +101,6 @@
   "peerDependencies": {
     "@angular/core": ">=15.0.0",
     "@vue/reactivity": "^3.0.0",
-    "@vue/shared": "^3.0.0",
     "preact": ">=10.0.0",
     "react": ">=18.0.0",
     "solid-js": ">=1.0.0",
@@ -126,9 +123,6 @@
       "optional": true
     },
     "@vue/reactivity": {
-      "optional": true
-    },
-    "@vue/shared": {
       "optional": true
     }
   }

@@ -4,13 +4,17 @@ export enum StoreType {
 }
 
 /**
- * 字符串解析方式。
- * @deprecated EVAL 内部使用 `new Function`，在严格 CSP（含 Tauri / Electron 加固）环境下会直接抛错，
- * 请改用 `JSON` 或 `AUTO`。该类仅为兼容旧版本保留。
+ * `parseStr` 使用的字符串解析方式。
  */
 export enum ParseStrType {
+  /**
+   * 使用 `new Function` 求值。
+   * @deprecated 在严格 CSP（含 Tauri / Electron 加固）环境下会直接抛错，请改用 `JSON` 或 `AUTO`。
+   */
   EVAL = 'eval',
+  /** 严格 JSON 解析，解析失败返回 null */
   JSON = 'json',
+  /** 兼容历史裸字符串：只对对象、数组和带引号字符串尝试 JSON 解析 */
   AUTO = 'auto',
 }
 
@@ -118,6 +122,13 @@ export interface StorageActions<T> {
 // 存储返回值类型
 export type StorageReturn<T> = readonly [
   T,
+  (value: StorageUpdater<T>) => void,
+  StorageActions<T>
+];
+
+// Solid 存储返回值类型（首项是访问器，不是值本身）
+export type SolidStorageReturn<T> = readonly [
+  () => T,
   (value: StorageUpdater<T>) => void,
   StorageActions<T>
 ];

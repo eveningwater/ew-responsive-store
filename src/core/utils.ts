@@ -1,10 +1,44 @@
-import { isBrowser, isFunction, isObject, isString } from '@ew-color-picker/utils';
 import { ParseMode, ParseStrType, StoreType } from './types';
+
+/** 是否处于浏览器环境（SSR 时为 false） */
+export const isBrowser =
+    typeof window !== 'undefined' && typeof window.document !== 'undefined';
+
+export const isString = (value: unknown): value is string =>
+    typeof value === 'string';
+
+export const isFunction = (value: unknown): value is Function =>
+    typeof value === 'function';
+
+export const isObject = (value: unknown): value is Record<string, unknown> =>
+    value !== null && typeof value === 'object';
+
+export const isNull = (value: unknown): value is null => value === null;
+
+export const isUndefined = (value: unknown): value is undefined =>
+    value === undefined;
 
 /** 默认反序列化失败标记 */
 export const PARSE_FAILED = Symbol('ew-responsive-store:parse-failed');
 
-const warn = (message: string, error: unknown) => {
+/**
+ * 安全解析 JSON，失败返回 `PARSE_FAILED`。
+ * 用独立哨兵而不是 `null`，因为 `JSON.parse('null')` 是合法的 `null`。
+ */
+const parseJSON = (raw: string): unknown | typeof PARSE_FAILED => {
+    try {
+        return JSON.parse(raw);
+    } catch (error) {
+        return PARSE_FAILED;
+    }
+};
+
+/**
+ * 统一的错误日志输出。
+ * 用 `typeof` 判断是因为部分嵌入式引擎没有 `console`，
+ * 直接引用未声明的标识符会抛 ReferenceError；SSR / Worker 下正常输出。
+ */
+export const logError = (message: string, error: unknown) => {
     if (typeof console !== 'undefined') {
         console.error(`[rds error]: ${message}`, error);
     }
@@ -12,7 +46,7 @@ const warn = (message: string, error: unknown) => {
 
 /**
  * 解析字符串。
- * @deprecated 第二个参数传 `ParseStrType.EVAL` 的方式已废弃，请使用 `JSON` / `AUTO`。
+ * 注意：`ParseStrType.EVAL` 已废弃，严格 CSP 环境下请使用 `JSON` / `AUTO`。
  */
 export const parseStr = <T>(
     str: string,
@@ -28,19 +62,12 @@ export const parseStr = <T>(
         }
         return JSON.parse(str) as T;
     } catch (error) {
-        warn(`parse data error, that is ${error}!`, error);
+        logError(`parse data error, that is ${error}!`, error);
         return null;
     }
 };
 
-export const isValidJSON = (val: string) => {
-    try {
-        JSON.parse(val);
-        return true;
-    } catch (error) {
-        return false;
-    }
-};
+export const isValidJSON = (val: string) => parseJSON(val) !== PARSE_FAILED;
 
 const storageStatus = new WeakMap<Storage, boolean>();
 
@@ -148,18 +175,12 @@ export const defaultDeserialize = (
             trimmed.startsWith('[') ||
             trimmed.startsWith('"')
         ) {
-            try {
-                return JSON.parse(trimmed);
-            } catch (error) {
-                return raw;
-            }
+            const parsed = parseJSON(trimmed);
+            // 解析失败时保留原始字符串，避免 `'dark'` 这类历史数据被丢弃
+            return parsed === PARSE_FAILED ? raw : parsed;
         }
         return raw;
     }
 
-    try {
-        return JSON.parse(raw);
-    } catch (error) {
-        return PARSE_FAILED;
-    }
+    return parseJSON(raw);
 };

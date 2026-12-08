@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'preact/hooks';
-import { getStorageManager, releaseStorageManager, retainStorageManager } from '../core/storage';
+import { createStorageActions, getStorageManager, releaseStorageManager, retainStorageManager } from '../core/storage';
 import {
   PreactStoreOptions,
   StorageActions,
@@ -61,12 +61,7 @@ export function useStorage<T>(
   );
 
   const actions = useMemo<StorageActions<T>>(
-    () => ({
-      key,
-      remove: () => manager.remove(),
-      clear: () => manager.clear(),
-      manager,
-    }),
+    () => createStorageActions(key, manager),
     [key, manager],
   );
 

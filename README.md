@@ -52,7 +52,7 @@ Since v0.0.3, `ew-responsive-store` supports multiple frameworks. You only need 
 npm install react
 
 # For Vue
-npm install @vue/reactivity @vue/shared
+npm install @vue/reactivity
 
 # For Preact
 npm install preact
