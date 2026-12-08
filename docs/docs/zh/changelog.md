@@ -2,38 +2,55 @@
 
 本项目的所有重要变更都会记录在此页，版本号遵循[语义化版本](https://semver.org/lang/zh-CN/)。
 
-## [0.0.5] - 2026-11-16
+## [0.0.6] - 2026-12-08
 
-以修复子入口导出、产物结构和生命周期回收为主的补丁版本。
+以产物结构、导出一致性与零依赖为目标的补丁版本。
 
 ### 修复
 
+- **子入口缺少 `useStorage`**：React、Vue、Preact、Solid、Svelte、Angular 六个入口此前只导出 `useXxxStorage`，按文档 `import { useStorage } from 'ew-responsive-store/react'` 会拿到 `undefined`。现在两个名字同时可用，旧别名不受影响。
 - **Preact 产物内联了 `preact/hooks`**：`preact.es.min.js` 与 `preact.umd.min.cjs` 此前只把 `preact` 设为外部依赖，`preact/hooks` 被整份打进产物，与标准 hooks 抢占同一个 `__H` 槽位。组件先调 `useState` 再调 `useStorage` 时，重渲染后标准 `useState` 会返回 `StorageManager`，解构即抛 `TypeError`。现已把 `preact/hooks` 外部化。
 - **各子入口各打包一份核心逻辑**：此前 6 个适配器产物分别内联了管理器注册表，主入口与 `/react`、`/solid` 等内部是两套注册表，同一个 key 写入互不可见，还会重复挂载 `storage` 监听。现在子入口统一引用包主入口，注册表全局唯一。
-- **子入口缺少 `useStorage`**：React、Vue、Preact、Solid、Svelte、Angular 六个入口此前只导出 `useXxxStorage`，按文档 `import { useStorage } from 'ew-responsive-store/react'` 会拿到 `undefined`。现在两个名字同时可用，旧别名不受影响。
-- **`getSnapshot` 在渲染阶段写存储**：版本迁移此前在 `getSnapshot` 内直接回写，违反 `useSyncExternalStore` 的纯函数要求。现在迁移结果延迟到订阅、外部变更、`setValue` 等非渲染路径落盘。
-- **配置 `onError` 后仍输出 `console.error`**：现在只调用回调，不再重复打印。
-- **`exports` 补充 `"./package.json"`**：兼容会读取包清单的工具链。
+- **Solid 返回值类型标注错误**：`/solid` 的返回类型曾声明为 `StorageReturn<T>`（首项是 `T`），实际返回的是信号访问器，调用方必须写 `as unknown as Accessor<T>` 才能通过编译。现改为 `SolidStorageReturn<T>`。
+- **`ParseStrType` 的弃用标注位置错误**：`@deprecated` 标在整个枚举上，导致 `JSON`、`AUTO` 以及 `parseStr` 的默认用法也被 IDE 划掉。现在只标在 `EVAL` 成员上。
+
+### 变更
+
+- **零运行时依赖**：移除 `@ew-color-picker/utils` 与 `@vue/shared`，用到的工具函数改为内联；`peerDependencies` 只剩 6 个框架包，且全部为 optional。
+- **入口导出一致**：七个入口共用同一份共享导出，修正了 `StorageErrorOperation`、`SolidStorageReturn` 等类型在不同入口有无不一的问题。
+- **Vue 选项整体透传**：不再逐个罗列通用选项，后续新增选项在 Vue 下自动生效；`deep` 与 `immediate` 仍按原语义处理。
+- **错误日志统一**：`parseStr` 与存储管理器共用同一套输出逻辑，SSR / Worker 下不再静默。
+
+### 工程与打包
+
+- 适配器产物体积从 14–18 KB 降到 1.4–2.0 KB（未压缩），核心逻辑只保留在主入口。
+- 新增构建配置测试与 Preact 真实渲染回归测试，覆盖「标准 hooks 与适配器 hooks 混用并重渲染」和「主入口与子入口共享注册表」。
+- 新增 tag 触发的发布流水线：推送 `v*` tag 后自动校验版本、运行测试、构建并发布到 npm，已发布版本自动跳过。
+
+### 文档
+
+- API 参考页重写：补充通用配置项、`StorageActions`、底层管理器与回收 API、SSR 说明，修正 React 返回值、Vue `immediate` 默认值与 `parseStr` 的枚举。
+- 体积描述由「不到 1 KB」更正为实际约 4 KB（gzip）；补充 React 18+ 要求、重复安装时需 `dedupe`、动态 key 回收与 Vue `effectScope` 示例。
+- 历史 API 归入文末独立章节，修正中文导航与页内失效链接。
+
+### 已知限制
+
+- `parse: 'auto'` 下数字与布尔仍以 JSON 写入，读取时可能回落为字符串；需要严格类型请使用默认的 `json` 模式。
+
+## [0.0.5] - 2026-11-16
+
+以管理器生命周期回收为主的补丁版本。
 
 ### 新增
 
 - **管理器回收**：新增 `retainStorageManager` / `releaseStorageManager`。注册表按引用计数与订阅者数量判断是否回收，回收延迟到微任务执行，避免 React StrictMode 的「挂载 → 卸载 → 再挂载」误删仍在使用的实例。
 - **适配器自动释放**：7 个框架适配器都会在卸载时释放管理器。Angular 即使 `StorageService` 是 `providedIn: 'root'`，也会使用调用方组件的 `DestroyRef`；Svelte 在实例被回收后重新订阅会自动重新获取。
 
-### 工程与打包
+### 修复
 
-- 适配器产物体积从 14–18 KB 降到 1.4–2.0 KB（未压缩），核心逻辑只保留在主入口。
-- 新增构建配置测试与 Preact 真实渲染回归测试，覆盖「标准 hooks 与适配器 hooks 混用并重渲染」和「主入口与子入口共享注册表」。
-
-### 文档
-
-- 体积描述由「不到 1 KB」更正为实际约 4 KB（gzip）。
-- 补充 React 18+ 要求、重复安装时需 `dedupe`、动态 key 回收，以及 Vue 在 setup 外使用 `effectScope` 的完整示例。
-- 修正中文文档导航与页内链接。
-
-### 已知限制
-
-- `parse: 'auto'` 下数字与布尔仍以 JSON 写入，读取时可能回落为字符串；需要严格类型请使用默认的 `json` 模式。
+- **`getSnapshot` 在渲染阶段写存储**：版本迁移此前在 `getSnapshot` 内直接回写，违反 `useSyncExternalStore` 的纯函数要求。现在迁移结果延迟到订阅、外部变更、`setValue` 等非渲染路径落盘。
+- **配置 `onError` 后仍输出 `console.error`**：现在只调用回调，不再重复打印。
+- **`exports` 补充 `"./package.json"`**：兼容会读取包清单的工具链。
 
 ## [0.0.4] - 2026-11-16
 
